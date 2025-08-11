@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NYC Motor Vehicle Collisions Data Analysis</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            margin: 0;
+            font-size: 2.5em;
+            font-weight: 300;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .header p {
+            margin: 15px 0 0 0;
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        
+        .content {
+            padding: 40px;
+        }
+        
+        .section {
+            margin-bottom: 50px;
+            padding: 30px;
+            border-radius: 10px;
+            background: #f8f9fa;
+            border-left: 5px solid #667eea;
+        }
+        
+        .section h2 {
+            color: #333;
+            margin-top: 0;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+            font-weight: 400;
+        }
+        
+        .section h3 {
+            color: #555;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+            font-weight: 500;
+        }
+        
+        .insight-box {
+            background: linear-gradient(45deg, #e3f2fd, #f3e5f5);
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            border-left: 4px solid #2196f3;
+        }
+        
+        .chart-container {
+            margin: 25px 0;
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+            font-size: 1.1em;
+        }
+        
+        .error {
+            background: #ffebee;
+            border: 1px solid #ef5350;
+            color: #c62828;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+        
+        .stat-card {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            padding: 25px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+        
+        .stat-number {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .stat-label {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+        
+        .axis {
+            font-size: 12px;
+        }
+        
+        .axis path,
+        .axis line {
+            fill: none;
+            stroke: #333;
+            shape-rendering: crispEdges;
+        }
+        
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .control-panel {
+            background: #f5f5f5;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .control-panel label {
+            display: inline-block;
+            margin-right: 15px;
+            font-weight: 500;
+        }
+        
+        .control-panel select, .control-panel input {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-right: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>NYC Motor Vehicle Collisions Analysis</h1>
+            <p>Exploring Traffic Safety Data from NYC Open Data</p>
+        </div>
+        
+        <div class="content">
+            <div class="section">
+                <h2>🚗 Dataset Overview</h2>
+                <p><strong>Data Source:</strong> NYC Motor Vehicle Collisions dataset from NYC Open Data</p>
+                <p><strong>Dataset ID:</strong> h9gi-nx95</p>
+                <p><strong>Description:</strong> This dataset contains information from all police reported motor vehicle collisions in NYC. The police report (MV104-AN) is required for collisions where someone is injured or killed, or where there is at least $1000 worth of damage.</p>
+                
+                <div class="insight-box">
+                    <h3>💡 Why This Dataset?</h3>
+                    <p>I chose the Motor Vehicle Collisions dataset because it offers a perfect combination of:</p>
+                    <ul>
+                        <li><strong>Spatial dimensions:</strong> Latitude/longitude coordinates enable rich mapping visualizations</li>
+                        <li><strong>Temporal patterns:</strong> Date/time data reveals trends over time and daily patterns</li>
+                        <li><strong>Categorical attributes:</strong> Borough, contributing factors, and vehicle types provide multiple analysis angles</li>
+                        <li><strong>Real-world impact:</strong> Traffic safety directly affects NYC residents' daily lives</li>
+                        <li><strong>Policy relevance:</strong> Data supports Vision Zero and other safety initiatives</li>
+                    </ul>
+                </div>
+                
+                <div id="data-loading" class="loading">
+                    🔄 Loading collision data from NYC Open Data API...
+                </div>
+                <div id="data-stats" style="display: none;"></div>
+            </div>
+            
+            <div class="section">
+                <h2>📊 Key Attributes Analysis</h2>
+                <p>I'll focus on two primary attributes that offer the most analytical value:</p>
+                
+                <div class="insight-box">
+                    <h3>🎯 Selected Attributes for Deep Dive</h3>
+                    <p><strong>1. Borough:</strong> Reveals geographic patterns in collision frequency and characteristics</p>
+                    <p><strong>2. Contributing Factor Vehicle 1:</strong> Identifies primary causes of collisions for targeted interventions</p>
+                </div>
+                
+                <div class="chart-container">
+                    <h3>Collisions by Borough</h3>
+                    <div id="borough-chart"></div>
+                </div>
+                
+                <div class="chart-container">
+                    <h3>Top Contributing Factors</h3>
+                    <div id="factors-chart"></div>
+                </div>
+            </div>
+            
+            <div class="section">
+                <h2>🗺️ Geographic Distribution</h2>
+                <div class="insight-box">
+                    <h3>🔍 Thought Process: Why Map Collisions?</h3>
+                    <p>Mapping collision locations reveals spatial patterns that aren't visible in aggregate statistics. Hot spots indicate where targeted safety improvements could have the greatest impact. The geographic distribution helps identify whether collisions cluster around specific types of infrastructure (highways, intersections, transit hubs).</p>
+                </div>
+                
+                <div class="control-panel">
+                    <label for="borough-filter">Filter by Borough:</label>
+                    <select id="borough-filter">
+                        <option value="all">All Boroughs</option>
+                        <option value="MANHATTAN">Manhattan</option>
+                        <option value="BROOKLYN">Brooklyn</option>
+                        <option value="QUEENS">Queens</option>
+                        <option value="BRONX">Bronx</option>
+                        <option value="STATEN ISLAND">Staten Island</option>
+                    </select>
+                </div>
+                
+                <div class="chart-container">
+                    <div id="map-chart"></div>
+                </div>
+            </div>
+            
+            <div class="section">
+                <h2>⏰ Temporal Patterns</h2>
+                <div class="insight-box">
+                    <h3>📈 Time-Based Analysis Rationale</h3>
+                    <p>Understanding when collisions occur most frequently helps optimize resource allocation for traffic enforcement and emergency services. Daily and seasonal patterns can inform targeted interventions during high-risk periods.</p>
+                </div>
+                
+                <div class="chart-container">
+                    <h3>Collisions by Hour of Day</h3>
+                    <div id="hourly-chart"></div>
+                </div>
+                
+                <div class="chart-container">
+                    <h3>Monthly Collision Trends</h3>
+                    <div id="monthly-chart"></div>
+                </div>
+            </div>
+            
+            <div class="section">
+                <h2>🔬 What This Data Can and Cannot Tell Us</h2>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px;">
+                    <div class="insight-box" style="border-left-color: #4caf50;">
+                        <h3>✅ What the Data CAN Tell Us</h3>
+                        <ul>
+                            <li><strong>Where collisions occur most frequently</strong> - enabling targeted infrastructure improvements</li>
+                            <li><strong>When collisions happen</strong> - informing optimal timing for enforcement and emergency response</li>
+                            <li><strong>Primary contributing factors</strong> - guiding education campaigns and policy interventions</li>
+                            <li><strong>Borough-level comparisons</strong> - identifying areas needing additional safety resources</li>
+                            <li><strong>Injury severity patterns</strong> - understanding the impact of different collision types</li>
+                            <li><strong>Trends over time</strong> - measuring effectiveness of safety initiatives like Vision Zero</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="insight-box" style="border-left-color: #f44336;">
+                        <h3>❌ What the Data CANNOT Tell Us</h3>
+                        <ul>
+                            <li><strong>Unreported collisions</strong> - only police-reported incidents above $1000 damage or with injuries</li>
+                            <li><strong>Near-miss incidents</strong> - no data on close calls that didn't result in collisions</li>
+                            <li><strong>Traffic volume context</strong> - can't calculate collision rates without exposure data</li>
+                            <li><strong>Individual responsibility</strong> - contributing factors are officer determinations, not legal fault</li>
+                            <li><strong>Socioeconomic factors</strong> - no demographic data about drivers or neighborhoods</li>
+                            <li><strong>Infrastructure conditions</strong> - limited information about road quality, signage, or weather</li>
+                            <li><strong>Causal relationships</strong> - correlation doesn't prove causation for observed patterns</li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="insight-box">
+                    <h3>⚖️ Data Quality Considerations</h3>
+                    <p><strong>Reporting Bias:</strong> More severe collisions are more likely to be reported. Minor fender-benders may be underrepresented.</p>
+                    <p><strong>Geographic Bias:</strong> Areas with higher police presence may have more complete reporting.</p>
+                    <p><strong>Temporal Lag:</strong> Data is preliminary and subject to change as forms are amended with revised details.</p>
+                    <p><strong>Missing Data:</strong> Some records lack coordinates or have incomplete contributing factor information.</p>
+                </div>
+            </div>
+            
+            <div class="section">
+                <h2>🎯 Key Insights and Implications</h2>
+                <div id="insights-summary"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="tooltip" id="tooltip"></div>
+    
+    <script>
+        // Global variables
+        let collisionData = [];
+        let filteredData = [];
+        
+        // Load and process the data
+        async function loadData() {
+            try {
+                console.log('Starting data load...');
+                
+                // Use NYC Open Data API with a reasonable sample size
+                const apiUrl = 'https://data.cityofnewyork.us/resource/h9gi-nx95.json?$limit=10000&$order=crash_date DESC';
+                
+                const response = await fetch(apiUrl);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const rawData = await response.json();
+                console.log('Raw data loaded:', rawData.length, 'records');
+                
+                // Process and clean the data
+                collisionData = rawData
+                    .filter(d => d.latitude && d.longitude && d.borough)
+                    .map(d => ({
+                        date: new Date(d.crash_date),
+                        time: d.crash_time,
+                        borough: d.borough,
+                        latitude: +d.latitude,
+                        longitude: +d.longitude,
+                        personsInjured: +d.number_of_persons_injured || 0,
+                        personsKilled: +d.number_of_persons_killed || 0,
+                        contributingFactor: d.contributing_factor_vehicle_1 || 'Unspecified',
+                        vehicleType: d.vehicle_type_code_1 || 'Unknown'
+                    }))
+                    .filter(d => !isNaN(d.latitude) && !isNaN(d.longitude) && d.date instanceof Date && !isNaN(d.date));
+                
+                filteredData = collisionData;
+                console.log('Processed data:', collisionData.length, 'valid records');
+                
+                // Hide loading indicator and show stats
+                document.getElementById('data-loading').style.display = 'none';
+                showDataStats();
+                
+                // Create all visualizations
+                createBoroughChart();
+                createFactorsChart();
+                createMap();
+                createHourlyChart();
+                createMonthlyChart();
+                createInsightsSummary();
+                
+            } catch (error) {
+                console.error('Error loading data:', error);
+                document.getElementById('data-loading').innerHTML = 
+                    `<div class="error">Error loading data: ${error.message}. This may be due to API limits or connectivity issues.</div>`;
+            }
+        }
+        
+        function showDataStats() {
+            const totalCollisions = collisionData.length;
+            const totalInjured = d3.sum(collisionData, d => d.personsInjured);
+            const totalKilled = d3.sum(collisionData, d => d.personsKilled);
+            const boroughCount = new Set(collisionData.map(d => d.borough)).size;
+            
+            const statsHtml = `
+                <div class="stat-grid">
+                    <div class="stat-card">
+                        <div class="stat-number">${totalCollisions.toLocaleString()}</div>
+                        <div class="stat-label">Total Collisions</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">${totalInjured.toLocaleString()}</div>
+                        <div class="stat-label">Persons Injured</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">${totalKilled}</div>
+                        <div class="stat-label">Persons Killed</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">${boroughCount}</div>
+                        <div class="stat-label">Boroughs</div>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('data-stats').innerHTML = statsHtml;
+            document.getElementById('data-stats').style.display = 'block';
+        }
+        
+        function createBoroughChart() {
+            const boroughCounts = d3.rollup(collisionData, v => v.length, d => d.borough);
+            const data = Array.from(boroughCounts, ([borough, count]) => ({borough, count}))
+                .sort((a, b) => b.count - a.count);
+            
+            const margin = {top: 20, right: 30, bottom: 40, left: 60};
+            const width = 600 - margin.left - margin.right;
+            const height = 400 - margin.bottom - margin.top;
+            
+            const svg = d3.select('#borough-chart')
+                .append('svg')
+                .attr('width', width + margin.left + margin.right)
+                .attr('height', height + margin.top + margin.bottom);
+            
+            const g = svg.append('g')
+                .attr('transform', `translate(${margin.left},${margin.top})`);
+            
+            const x = d3.scaleBand()
+                .domain(data.map(d => d.borough))
+                .range([0, width])
+                .padding(0.1);
+            
+            const y = d3.scaleLinear()
+                .domain([0, d3.max(data, d => d.count)])
+                .range([height, 0]);
+            
+            const color = d3.scaleOrdinal()
+                .domain(data.map(d => d.borough))
+                .range(['#667eea', '#764ba2', '#f093fb', '#f5576c', '#4facfe']);
+            
+            g.selectAll('.bar')
+                .data(data)
+                .enter().append('rect')
+                .attr('class', 'bar')
+                .attr('x', d => x(d.borough))
+                .attr('y', d => y(d.count))
+                .attr('width', x.bandwidth())
+                .attr('height', d => height - y(d.count))
+                .attr('fill', d => color(d.borough))
+                .on('mouseover', function(event, d) {
+                    showTooltip(event, `${d.borough}: ${d.count.toLocaleString()} collisions`);
+                })
+                .on('mouseout', hideTooltip);
+            
+            g.append('g')
+                .attr('class', 'axis')
+                .attr('transform', `translate(0,${height})`)
+                .call(d3.axisBottom(x));
+            
+            g.append('g')
+                .attr('class', 'axis')
+                .call(d3.axisLeft(y).tickFormat(d3.format(',d')));
+            
+            g.append('text')
+                .attr('transform', 'rotate(-90)')
+                .attr('y', 0 - margin.left)
+                .attr('x', 0 - (height / 2))
+                .attr('dy', '1em')
+                .style('text-anchor', 'middle')
+                .text('Number of Collisions');
+        }
+        
+        function createFactorsChart() {
+            const factorCounts = d3.rollup(collisionData, v => v.length, d => d.contributingFactor);
+            const data = Array.from(factorCounts, ([factor, count]) => ({factor, count}))
+                .filter(d => d.factor !== 'Unspecified' && d.count > 20)
+                .sort((a, b) => b.count - a.count)
+                .slice(0, 10);
+            
+            const margin = {top: 20, right: 30, bottom: 120, left: 60};
+            const width = 800 - margin.left - margin.right;
+            const height = 400 - margin.bottom - margin.top;
+            
+            const svg = d3.select('#factors-chart')
+                .append('svg')
+                .attr('width', width + margin.left + margin.right)
+                .attr('height', height + margin.top + margin.bottom);
+            
+            const g = svg.append('g')
+                .attr('transform', `translate(${margin.left},${margin.top})`);
+            
+            const x = d3.scaleBand()
+                .domain(data.map(d => d.factor))
+                .range([0, width])
+                .padding(0.1);
+            
+            const y = d3.scaleLinear()
+                .domain([0, d3.max(data, d => d.count)])
+                .range([height, 0]);
+            
+            g.selectAll('.bar')
+                .data(data)
+                .enter().append('rect')
+                .attr('class', 'bar')
+                .attr('x', d => x(d.factor))
+                .attr('y', d => y(d.count))
+                .attr('width', x.bandwidth())
+                .attr('height', d => height - y(d.count))
+                .attr('fill', '#667eea')
+                .on('mouseover', function(event, d) {
+                    showTooltip(event, `${d.factor}: ${d.count.toLocaleString()} collisions`);
+                })
+                .on('mouseout', hideTooltip);
+            
+            g.append('g')
+                .attr('class', 'axis')
+                .attr('transform', `translate(0,${height})`)
+                .call(d3.axisBottom(x))
+                .selectAll('text')
+                .style('text-anchor', 'end')
+                .attr('dx', '-.8em')
+                .attr('dy', '.15em')
+                .attr('transform', 'rotate(-45)');
+            
+            g.append('g')
+                .attr('class', 'axis')
+                .call(d3.axisLeft(y).tickFormat(d3.format(',d')));
+            
+            g.append('text')
+                .attr('transform', 'rotate(-90)')
+                .attr('y', 0 - margin.left)
+                .attr('x', 0 - (height / 2))
+                .attr('dy', '1em')
+                .style('text-anchor', 'middle')
+                .text('Number of Collisions');
+        }
+        
+        function createMap() {
+            const width = 800;
+            const height = 600;
+            
+            // NYC bounds
+            const nycBounds = [
+                [-74.25, 40.5],  // SW
+                [-73.7, 40.9]    // NE
+            ];
+            
+            const svg = d3.select('#map-chart')
+                .append('svg')
+                .attr('width', width)
+                .attr('height', height);
+            
+            // Simple projection for NYC
+            const projection = d3.geoMercator()
+                .domain(nycBounds)
+                .range([[0, height], [width, 0]]);
+            
+            // Sample the data for performance
+            const sampleData = collisionData.filter((d, i) => i % 5 === 0);
+            
+            svg.selectAll('circle')
+                .data(sampleData)
+                .enter().append('circle')
+                .attr('cx', d => projection([d.longitude, d.latitude])[0])
+                .attr('cy', d => projection([d.longitude, d.latitude])[1])
+                .attr('r', 2)
+                .attr('fill', d => {
+                    const colors = {
+                        'MANHATTAN': '#ff6b6b',
+                        'BROOKLYN': '#4ecdc4',
+                        'QUEENS': '#45b7d1',
+                        'BRONX': '#96ceb4',
+                        'STATEN ISLAND': '#ffeaa7'
+                    };
+                    return colors[d.borough] || '#ddd';
+                })
+                .attr('opacity', 0.6)
+                .on('mouseover', function(event, d) {
+                    showTooltip(event, `${d.borough}<br/>Date: ${d.date.toLocaleDateString()}<br/>Injured: ${d.personsInjured}`);
+                })
+                .on('mouseout', hideTooltip);
+            
+            // Borough filter functionality
+            document.getElementById('borough-filter').addEventListener('change', function(e) {
+                const selectedBorough = e.target.value;
+                
+                svg.selectAll('circle')
+                    .style('display', d => 
+                        selectedBorough === 'all' || d.borough === selectedBorough ? 'block' : 'none'
+                    );
+            });
+            
+            // Add legend
+            const legend = svg.append('g')
+                .attr('transform', `translate(${width - 150}, 20)`);
+            
+            const boroughs = ['MANHATTAN', 'BROOKLYN', 'QUEENS', 'BRONX', 'STATEN ISLAND'];
+            const colors = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#ffeaa7'];
+            
+            legend.selectAll('rect')
+                .data(boroughs)
+                .enter().append('rect')
+                .attr('x', 0)
+                .attr('y', (d, i) => i * 20)
+                .attr('width', 12)
+                .attr('height', 12)
+                .attr('fill', (d, i) => colors[i]);
+            
+            legend.selectAll('text')
+                .data(boroughs)
+                .enter().append('text')
+                .attr('x', 18)
+                .attr('y', (d, i) => i * 20 + 9)
+                .attr('dy', '0.35em')
+                .style('font-size', '12px')
+                .text(d => d);
+        }
+        
+        function createHourlyChart() {
+            // Extract hour from time and count collisions
+            const hourlyData = Array(24).fill(0);
+            
+            collisionData.forEach(d => {
+                if (d.time) {
+                    const hour = parseInt(d.time.split(':')[0]);
+                    if (!isNaN(hour) && hour >= 0 && hour < 24) {
+                        hourlyData[hour]++;
+                    }
+                }
+            });
+            
+            const data = hourlyData.map((count, hour) => ({hour, count}));
+            
+            const margin = {top: 20, right: 30, bottom: 40, left: 60};
+            const width = 700 - margin.left - margin.right;
+            const height = 300 - margin.bottom - margin.top;
+            
+            const svg = d3.select('#hourly-chart')
+                .append('svg')
+                .attr('width', width + margin.left + margin.right)
+                .attr('height', height + margin.top + margin.bottom);
